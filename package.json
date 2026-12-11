@@ -1,0 +1,14 @@
+{
+  "name": "panel-macro-peru-usa",
+  "version": "1.0.0",
+  "description": "Panel macroeconómico Perú – EE.UU. con base de datos en Supabase y administración de datos (CRUD).",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "private": true
+}

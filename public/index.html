@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="es-PE">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel macroeconómico Perú – EE.UU.</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<style>
+:root {
+  --font-anthropic-sans: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  --font-anthropic-serif: Georgia, "Times New Roman", serif;
+  --cds-font-size-caption: 12px; --cds-font-size-body: 14px; --cds-font-size-heading: 16px; --cds-font-size-title: 28px;
+  --cds-font-weight-medium: 600;
+  --cds-gap-xs: 4px; --cds-gap-sm: 8px; --cds-gap-md: 12px; --cds-gap-lg: 20px; --cds-gap-xl: 32px;
+  --cds-pad-xs: 4px; --cds-pad-sm: 8px; --cds-pad-md: 12px; --cds-pad-lg: 16px; --cds-pad-xl: 24px;
+  --cds-radius: 8px;
+  --color-fg: #1F1E1C; --color-fg-muted: #6B675F; --color-bg: #FAF9F6; --color-panel: #FFFFFF; --color-border-line: #E3E0D8;
+  --color-ok: #1F7A4D; --color-warn: #A46A00; --color-bad: #B5382A;
+  --cds-text-secondary: #6B675F; --cds-chart-grid: #ECE9E2; --cds-chart-axis: #C9C5BC; --cds-chart-reference: #8C877E;
+  --cds-surface-popover: #FFFFFF; --cds-border: #E3E0D8; --cds-shadow-popover: 0 4px 16px rgba(0,0,0,.10);
+  --mc-s1: #2E66B0; --mc-s2: #C25A24; --mc-s3: #23845F; --mc-s4: #7A4EA6; --mc-s5: #A07800;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --color-fg: #ECEAE4; --color-fg-muted: #A9A59C; --color-bg: #1C1B19; --color-panel: #262523; --color-border-line: #3B3935;
+    --color-ok: #5DBB8A; --color-warn: #E0B04F; --color-bad: #EE7A6A; --cds-text-secondary: #A9A59C; --cds-chart-grid: #34322F;
+    --cds-chart-axis: #57544F; --cds-chart-reference: #9C978D; --cds-surface-popover: #2D2C29; --cds-border: #45433F;
+    --mc-s1: #7FA9E8; --mc-s2: #EE9A63; --mc-s3: #6CC6A1; --mc-s4: #C9A0E6; --mc-s5: #E7C35F; }
+}
+html, body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-family: var(--font-anthropic-sans); font-size: var(--cds-font-size-body); }
+#dash-root { max-width: 1280px; margin: 0 auto; padding: 24px 20px 40px; }
+.dash-select { font: inherit; font-size: var(--cds-font-size-caption); color: var(--color-fg); background-color: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: 6px; padding: 4px 8px; }
+.dash-skeleton { color: transparent !important; background: var(--color-border-line); border-radius: 4px; }
+.mc-chart.dash-skeleton { background: transparent; }
+</style>
+<style>
+[hidden] { display: none !important; }
+.mc-admin { align-items: start; }
+.adm-row { margin-bottom: var(--cds-gap-sm); }
+.adm-wide { grid-column: 1 / -1; width: 100%; }
+select.adm-wide { max-width: 100%; }
+.adm-ficha { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; font-size: var(--cds-font-size-caption); margin: var(--cds-gap-sm) 0; }
+.adm-ficha dt { color: var(--color-fg-muted); }
+.adm-ficha dd { margin: 0; }
+.adm-actions { display: flex; flex-wrap: wrap; gap: var(--cds-gap-sm); margin-top: var(--cds-gap-sm); }
+.adm-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--cds-gap-sm) var(--cds-gap-md); }
+.adm-fields label, .mc-modal label { display: flex; flex-direction: column; gap: 4px; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.adm-fields input, .mc-modal input:not([type=checkbox]) { font: inherit; font-size: var(--cds-font-size-body); color: var(--color-fg); background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: 6px; padding: 6px 8px; }
+.adm-fields input:focus, .mc-modal input:focus, .dash-select:focus { outline: 2px solid var(--mc-s1); outline-offset: 1px; }
+.adm-check { flex-direction: row !important; align-items: center; gap: 8px !important; }
+.adm-err { color: var(--color-bad); font-size: var(--cds-font-size-caption); min-height: 1em; margin: var(--cds-gap-xs) 0 0; }
+.adm-danger { color: var(--color-bad); }
+.adm-mini { padding: 2px 8px; font-size: var(--cds-font-size-caption); }
+.adm-acc { display: flex; gap: 6px; justify-content: flex-end; }
+.adm-table td, .adm-table th { text-align: left; }
+.adm-table td:nth-child(2) { text-align: right; }
+.mc-btn[aria-busy="true"] { opacity: .6; pointer-events: none; }
+.mc-btn[disabled] { opacity: .45; cursor: not-allowed; }
+.mc-modal { border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); background: var(--color-bg); color: var(--color-fg); padding: var(--cds-pad-xl); width: min(760px, 92vw); max-height: 88vh; overflow: auto; }
+.mc-modal::backdrop { background: rgba(0,0,0,.45); }
+.mc-modal h2 { margin-top: 0; font-size: var(--cds-font-size-heading); }
+.mc-modal h3 { font-size: var(--cds-font-size-body); margin: var(--cds-gap-md) 0 var(--cds-gap-xs); }
+.mc-modal-actions { justify-content: flex-end; margin-top: var(--cds-gap-lg); }
+.mc-prev-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--cds-gap-sm); margin: var(--cds-gap-sm) 0; }
+.mc-prev-kpis div { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: 6px; padding: 8px; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.mc-prev-kpis b { display: block; font-size: 20px; color: var(--color-fg); }
+.mc-prev-kpis .mc-bad b { color: var(--color-bad); }
+.mc-prev-list { font-size: var(--cds-font-size-caption); color: var(--color-bad); max-height: 160px; overflow: auto; }
+.mc-prev-scroll { max-height: 260px; overflow: auto; }
+@media (max-width: 560px) { .mc-prev-kpis { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body>
+<div id="dash-root">
+<script src="xlsx.js"></script>
+<script src="runtime.js"></script>
+<style>
+.mc { font-family: var(--font-anthropic-sans); color: var(--color-fg); }
+.mc-head h1 { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0 0 var(--cds-gap-xs); }
+.mc-lede { color: var(--color-fg-muted); margin: 0 0 var(--cds-gap-lg); max-width: 72ch; line-height: 1.5; }
+.mc-lede b { color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
+.mc-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--cds-gap-md); margin-bottom: var(--cds-gap-lg); }
+.mc-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); min-width: 0; }
+.mc-kpi .lbl { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.mc-kpi .val { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; margin: var(--cds-gap-xs) 0; white-space: nowrap; }
+.mc-kpi .sub { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.mc-up-bad, .mc-bad { color: var(--color-bad); }
+.mc-ok { color: var(--color-ok); }
+.mc-bar { display: flex; flex-wrap: wrap; gap: var(--cds-gap-sm); align-items: center; justify-content: space-between; margin-bottom: var(--cds-gap-md); border-bottom: 1px solid var(--color-border-line); padding-bottom: var(--cds-gap-sm); }
+.mc-tabs { display: flex; flex-wrap: wrap; gap: var(--cds-gap-xs); }
+.mc-tab { font: inherit; font-size: var(--cds-font-size-body); background: none; border: 1px solid transparent; border-radius: var(--cds-radius); padding: var(--cds-pad-xs) var(--cds-pad-sm); color: var(--color-fg-muted); cursor: pointer; }
+.mc-tab[aria-selected="true"] { color: var(--color-fg); border-color: var(--color-border-line); background: var(--color-panel); }
+.mc-range { display: flex; gap: var(--cds-gap-xs); align-items: center; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.mc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--cds-gap-md); }
+.mc-card h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0 0 var(--cds-gap-xs); }
+.mc-card .note { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: 0 0 var(--cds-gap-sm); }
+.mc-legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin-bottom: var(--cds-gap-xs); }
+.mc-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.mc-sw { width: 12px; height: 3px; border-radius: 2px; display: inline-block; }
+.mc-sw.box { height: 10px; width: 10px; }
+.mc-chart { position: relative; min-height: 260px; width: 100%; }
+.mc-chart svg { display: block; overflow: visible; }
+.mc-chart text { fill: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); font-family: var(--font-anthropic-sans); }
+.mc-chart .grid line { stroke: var(--cds-chart-grid); }
+.mc-chart .domain { stroke: var(--cds-chart-axis); }
+.mc-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: var(--cds-pad-xs) var(--cds-pad-sm); font-size: var(--cds-font-size-caption); white-space: nowrap; z-index: 2; }
+.mc-tip .t { font-weight: var(--cds-font-weight-medium); margin-bottom: 2px; }
+.mc-tip .r { color: var(--cds-text-secondary); display: flex; gap: 8px; justify-content: space-between; }
+.mc-tip .r b { color: var(--color-fg); font-weight: var(--cds-font-weight-medium); font-variant-numeric: tabular-nums; }
+.mc-fail { color: var(--color-bad); font-size: var(--cds-font-size-caption); padding: var(--cds-pad-md) 0; }
+.mc-tablewrap { overflow-x: auto; }
+.mc-table { border-collapse: collapse; width: 100%; font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; }
+.mc-table th, .mc-table td { padding: 6px 8px; text-align: right; border-bottom: 1px solid var(--color-border-line); white-space: nowrap; }
+.mc-table th:first-child, .mc-table td:first-child { text-align: left; position: sticky; left: 0; background: var(--color-panel); }
+.mc-table th { color: var(--color-fg-muted); font-weight: var(--cds-font-weight-medium); vertical-align: bottom; white-space: normal; min-width: 70px; }
+.mc-foot { margin-top: var(--cds-gap-lg); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.mc-foot summary { cursor: pointer; }
+.mc-foot li { margin-bottom: 4px; }
+.mc-headrow { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); justify-content: space-between; align-items: flex-start; }
+.mc-tools { display: flex; gap: var(--cds-gap-sm); flex-wrap: wrap; }
+.mc-btn { font: inherit; font-size: var(--cds-font-size-body); display: inline-flex; align-items: center; gap: 6px; cursor: pointer; border: 1px solid var(--color-border-line); background: var(--color-panel); color: var(--color-fg); border-radius: var(--cds-radius); padding: var(--cds-pad-xs) var(--cds-pad-md); }
+.mc-btn:hover { border-color: var(--color-fg-muted); }
+.mc-btn-pri { background: var(--color-fg); color: var(--color-bg); border-color: var(--color-fg); }
+.mc-btn-pri[aria-busy="true"] { opacity: .6; pointer-events: none; }
+.mc-file { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+.mc-carga { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: 0 0 var(--cds-gap-sm); }
+.mc-msg { font-size: var(--cds-font-size-caption); margin: 0 0 var(--cds-gap-md); }
+.mc-msg:empty { display: none; }
+.mc-msg .info { color: var(--color-fg-muted); } .mc-msg .ok { color: var(--color-ok); } .mc-msg .error { color: var(--color-bad); }
+.mc.mc-theme-dark, .mc.mc-theme-light { background: var(--color-bg); color: var(--color-fg); padding: var(--cds-pad-lg); border-radius: var(--cds-radius); }
+.mc.mc-theme-dark { color-scheme: dark; --color-fg: #ECEAE4; --color-fg-muted: #A9A59C; --color-bg: #1C1B19; --color-panel: #262523; --color-border-line: #3B3935; --color-ok: #5DBB8A; --color-warn: #E0B04F; --color-bad: #EE7A6A; --cds-text-secondary: #A9A59C; --cds-chart-grid: #34322F; --cds-chart-axis: #57544F; --cds-chart-reference: #9C978D; --cds-surface-popover: #2D2C29; --cds-border: #45433F; --cds-shadow-popover: 0 4px 16px rgba(0,0,0,.45); }
+.mc.mc-theme-light { color-scheme: light; --color-fg: #1F1E1C; --color-fg-muted: #6B675F; --color-bg: #FAF9F6; --color-panel: #FFFFFF; --color-border-line: #E3E0D8; --color-ok: #1F7A4D; --color-warn: #A46A00; --color-bad: #B5382A; --cds-text-secondary: #6B675F; --cds-chart-grid: #ECE9E2; --cds-chart-axis: #C9C5BC; --cds-chart-reference: #8C877E; --cds-surface-popover: #FFFFFF; --cds-border: #E3E0D8; --cds-shadow-popover: 0 4px 16px rgba(0,0,0,.10); }
+.mc.mc-theme-dark .dash-select, .mc.mc-theme-light .dash-select { background-color: var(--color-panel); color: var(--color-fg); border-color: var(--color-border-line); }
+@media print { .mc-bar, .mc-tools, .mc-msg { display: none; } .mc-sec { display: block !important; } .mc-sec + .mc-sec { break-before: page; } }
+</style>
+
+<div class="mc">
+  <header class="mc-head" id="cabecera">
+    <div class="mc-headrow">
+      <h1>Panel macroeconómico Perú – Estados Unidos</h1>
+      <div class="mc-tools" id="herramientas">
+        <button class="mc-btn" type="button" id="mc-tema" aria-pressed="false"><span class="mc-t-oscuro">☾ Modo oscuro</span><span class="mc-t-claro" hidden>☀ Modo claro</span></button>
+        <label class="mc-btn mc-btn-pri" id="mc-cargar">⇪ Cargar Excel<input class="mc-file" id="mc-archivo" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
+      </div>
+    </div>
+    <p class="mc-carga" id="ultima-carga">Base de datos: <span data-draw="carga-archivo" data-source="carga" data-field="archivo" data-row="0">—</span>, cargada el <span data-draw="carga-fecha" data-source="carga" data-field="fecha" data-row="0">—</span> (<span data-draw="carga-filas-a" data-source="carga" data-field="filas_anual" data-row="0">—</span> años y <span data-draw="carga-filas-m" data-source="carga" data-field="filas_mensual" data-row="0">—</span> meses).</p>
+    <div class="mc-msg" role="status" data-draw="upload-msg"></div>
+    <p class="mc-lede" id="resumen-lede">La inflación de Lima Metropolitana fue <b data-draw="lede-inf" data-source="ultimo" data-field="inflacion_pe" data-row="0">—</b> a doce meses en <span data-draw="lede-mes">—</span>, <span data-draw="lede-meta">—</span> del rango meta del BCRP (1%–3%). La tasa de referencia del BCRP está en <b data-draw="lede-tasa" data-source="ultimo" data-field="tasa_bcrp" data-row="0">—</b> y la tasa de la Fed en <b data-draw="lede-fed" data-source="ultimo" data-field="fed_funds" data-row="0">—</b>.</p>
+  </header>
+
+  <section class="mc-kpis" id="indicadores-clave">
+    <div class="mc-card mc-kpi" id="kpi-inflacion-pe" data-embeddable>
+      <div class="lbl">Inflación Perú (12 meses)</div>
+      <div class="val dash-skeleton" data-draw="k-inf-pe" data-source="ultimo" data-field="inflacion_pe" data-row="0">—</div>
+      <div class="sub"><span data-draw="k-inf-pe-d" data-source="ultimo" data-field="inflacion_pe_var" data-row="0">—</span> pp vs. mes previo · <span data-draw="k-inf-pe-m">—</span></div>
+    </div>
+    <div class="mc-card mc-kpi" id="kpi-tasa-bcrp" data-embeddable>
+      <div class="lbl">Tasa de referencia BCRP</div>
+      <div class="val dash-skeleton" data-draw="k-tasa" data-source="ultimo" data-field="tasa_bcrp" data-row="0">—</div>
+      <div class="sub">Tasa real ex post: <span data-draw="k-tasa-real" data-source="ultimo" data-field="tasa_real" data-row="0">—</span></div>
+    </div>
+    <div class="mc-card mc-kpi" id="kpi-inflacion-us" data-embeddable>
+      <div class="lbl">Inflación EE.UU. (IPC, 12 meses)</div>
+      <div class="val dash-skeleton" data-draw="k-inf-us" data-source="ultimo" data-field="inflacion_us" data-row="0">—</div>
+      <div class="sub">Último dato: <span data-draw="k-inf-us-m">—</span></div>
+    </div>
+    <div class="mc-card mc-kpi" id="kpi-fed" data-embeddable>
+      <div class="lbl">Fed funds (promedio mensual)</div>
+      <div class="val dash-skeleton" data-draw="k-fed" data-source="ultimo" data-field="fed_funds" data-row="0">—</div>
+      <div class="sub">Diferencial BCRP – Fed: <span data-draw="k-dif" data-source="ultimo" data-field="diferencial" data-row="0">—</span></div>
+    </div>
+    <div class="mc-card mc-kpi" id="kpi-pbi" data-embeddable>
+      <div class="lbl">Crecimiento PBI Perú <span data-draw="k-anio">—</span></div>
+      <div class="val dash-skeleton" data-draw="k-pbi" data-source="ultimo" data-field="pbi_var_pe" data-row="0">—</div>
+      <div class="sub">PBI: US$ <span data-draw="k-pbi-usd" data-source="ultimo" data-field="pbi_usd_mm" data-row="0">—</span> millones</div>
+    </div>
+    <div class="mc-card mc-kpi" id="kpi-balanza" data-embeddable>
+      <div class="lbl">Balanza comercial <span data-draw="k-anio2">—</span></div>
+      <div class="val dash-skeleton" data-draw="k-bal" data-source="ultimo" data-field="balanza_comercial_mm" data-row="0">—</div>
+      <div class="sub">US$ millones · exportaciones <span data-draw="k-exp" data-source="ultimo" data-field="exportaciones_mm" data-row="0">—</span></div>
+    </div>
+    <div class="mc-card mc-kpi" id="kpi-tc" data-embeddable>
+      <div class="lbl">Tipo de cambio promedio <span data-draw="k-anio3">—</span></div>
+      <div class="val dash-skeleton" data-draw="k-tc" data-source="ultimo" data-field="tc_promedio" data-row="0">—</div>
+      <div class="sub"><span data-draw="k-tc-d" data-source="ultimo" data-field="tc_var" data-row="0">—</span> vs. año previo (S/ por US$)</div>
+    </div>
+    <div class="mc-card mc-kpi" id="kpi-reservas" data-embeddable>
+      <div class="lbl">Reservas internacionales <span data-draw="k-anio4">—</span></div>
+      <div class="val dash-skeleton" data-draw="k-res" data-source="ultimo" data-field="reservas_mm" data-row="0">—</div>
+      <div class="sub">US$ millones · deuda pública <span data-draw="k-deuda" data-source="ultimo" data-field="deuda_publica_pib" data-row="0">—</span> del PBI</div>
+    </div>
+  </section>
+
+  <div class="mc-bar">
+    <div class="mc-tabs" role="tablist">
+      <button class="mc-tab" role="tab" data-tab="precios" aria-selected="true">Precios y tasas</button>
+      <button class="mc-tab" role="tab" data-tab="actividad" aria-selected="false">Actividad</button>
+      <button class="mc-tab" role="tab" data-tab="externo" aria-selected="false">Sector externo</button>
+      <button class="mc-tab" role="tab" data-tab="fiscal" aria-selected="false">Fiscal y empleo</button>
+      <button class="mc-tab" role="tab" data-tab="coyuntura" aria-selected="false">Coyuntura 2025–2026</button>
+      <button class="mc-tab" role="tab" data-tab="datos" aria-selected="false">Tabla de datos</button>
+      <button class="mc-tab" role="tab" data-tab="admin" aria-selected="false">Administrar datos</button>
+    </div>
+    <label class="mc-range">Periodo anual
+      <select class="dash-select" id="mc-desde" aria-label="Año inicial">
+        <option value="1995">1995–2025</option>
+        <option value="2000">2000–2025</option>
+        <option value="2005" selected>2005–2025</option>
+        <option value="2010">2010–2025</option>
+        <option value="2015">2015–2025</option>
+        <option value="2020">2020–2025</option>
+      </select>
+    </label>
+  </div>
+
+  <section class="mc-sec" id="precios">
+    <div class="mc-grid">
+      <div class="mc-card" id="g-inflacion" data-embeddable data-source="anual">
+        <h2>Inflación: Perú vs. EE.UU.</h2>
+        <p class="note">Variación % diciembre a diciembre. Franja: rango meta del BCRP (1%–3%).</p>
+        <div class="mc-legend"><span><i class="mc-sw" data-sw="0"></i>Perú (Lima Metropolitana)</span><span><i class="mc-sw" data-sw="1"></i>EE.UU. (IPC)</span></div>
+        <div class="mc-chart dash-skeleton" data-draw="c-inflacion" data-source="anual"></div>
+      </div>
+      <div class="mc-card" id="g-tasas" data-embeddable data-source="anual">
+        <h2>Tasa de política monetaria: BCRP vs. Fed</h2>
+        <p class="note">BCRP: tasa de referencia a fin de año (desde 2003). Fed: promedio anual de fed funds. %</p>
+        <div class="mc-legend"><span><i class="mc-sw" data-sw="0"></i>BCRP</span><span><i class="mc-sw" data-sw="1"></i>Fed funds</span><span><i class="mc-sw" data-sw="2"></i>Bono del Tesoro EE.UU. 10 años</span></div>
+        <div class="mc-chart dash-skeleton" data-draw="c-tasas" data-source="anual"></div>
+      </div>
+      <div class="mc-card" id="g-tc" data-embeddable data-source="anual">
+        <h2>Tipo de cambio (S/ por US$)</h2>
+        <p class="note">Promedio anual, tipo de cambio oficial.</p>
+        <div class="mc-chart dash-skeleton" data-draw="c-tc" data-source="anual"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="mc-sec" id="actividad" hidden>
+    <div class="mc-grid">
+      <div class="mc-card" id="g-pbi-var" data-embeddable data-source="anual">
+        <h2>Crecimiento del PBI real</h2>
+        <p class="note">Variación % anual.</p>
+        <div class="mc-legend"><span><i class="mc-sw box" data-sw="0"></i>Perú</span><span><i class="mc-sw box" data-sw="1"></i>EE.UU.</span></div>
+        <div class="mc-chart dash-skeleton" data-draw="c-pbi-var" data-source="anual"></div>
+      </div>
+      <div class="mc-card" id="g-pbi-usd" data-embeddable data-source="anual">
+        <h2>PBI nominal del Perú</h2>
+        <p class="note">US$ millones corrientes.</p>
+        <div class="mc-chart dash-skeleton" data-draw="c-pbi-usd" data-source="anual"></div>
+      </div>
+      <div class="mc-card" id="g-cobre" data-embeddable data-source="anual">
+        <h2>Precio internacional del cobre</h2>
+        <p class="note">US$ por tonelada métrica, promedio anual. Principal producto de exportación del Perú.</p>
+        <div class="mc-chart dash-skeleton" data-draw="c-cobre" data-source="anual"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="mc-sec" id="externo" hidden>
+    <div class="mc-grid">
+      <div class="mc-card" id="g-balanza" data-embeddable data-source="anual">
+        <h2>Balanza comercial de bienes</h2>
+        <p class="note">US$ millones. Superávit en verde, déficit en rojo.</p>
+        <div class="mc-chart dash-skeleton" data-draw="c-balanza" data-source="anual"></div>
+      </div>
+      <div class="mc-card" id="g-comercio" data-embeddable data-source="anual">
+        <h2>Exportaciones e importaciones de bienes</h2>
+        <p class="note">US$ millones.</p>
+        <div class="mc-legend"><span><i class="mc-sw" data-sw="0"></i>Exportaciones</span><span><i class="mc-sw" data-sw="1"></i>Importaciones</span></div>
+        <div class="mc-chart dash-skeleton" data-draw="c-comercio" data-source="anual"></div>
+      </div>
+      <div class="mc-card" id="g-reservas" data-embeddable data-source="anual">
+        <h2>Reservas internacionales</h2>
+        <p class="note">US$ millones, incluye oro, fin de año.</p>
+        <div class="mc-chart dash-skeleton" data-draw="c-reservas" data-source="anual"></div>
+      </div>
+      <div class="mc-card" id="g-cc" data-embeddable data-source="anual">
+        <h2>Cuenta corriente</h2>
+        <p class="note">% del PBI.</p>
+        <div class="mc-chart dash-skeleton" data-draw="c-cc" data-source="anual"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="mc-sec" id="fiscal" hidden>
+    <div class="mc-grid">
+      <div class="mc-card" id="g-fiscal" data-embeddable data-source="anual">
+        <h2>Resultado fiscal del gobierno general</h2>
+        <p class="note">% del PBI (desde 2000).</p>
+        <div class="mc-chart dash-skeleton" data-draw="c-fiscal" data-source="anual"></div>
+      </div>
+      <div class="mc-card" id="g-deuda" data-embeddable data-source="anual">
+        <h2>Deuda pública bruta</h2>
+        <p class="note">% del PBI (desde 2000).</p>
+        <div class="mc-chart dash-skeleton" data-draw="c-deuda" data-source="anual"></div>
+      </div>
+      <div class="mc-card" id="g-desempleo" data-embeddable data-source="anual">
+        <h2>Tasa de desempleo</h2>
+        <p class="note">%. Perú: Lima Metropolitana.</p>
+        <div class="mc-legend"><span><i class="mc-sw" data-sw="0"></i>Perú</span><span><i class="mc-sw" data-sw="1"></i>EE.UU.</span></div>
+        <div class="mc-chart dash-skeleton" data-draw="c-desempleo" data-source="anual"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="mc-sec" id="coyuntura" hidden>
+    <div class="mc-grid">
+      <div class="mc-card" id="g-inf-mensual" data-embeddable data-source="mensual">
+        <h2>Inflación a 12 meses, mensual</h2>
+        <p class="note">%. Franja: rango meta del BCRP. EE.UU. sin dato de octubre 2025 (no publicado) y aún sin octubre–noviembre 2026 en esta serie.</p>
+        <div class="mc-legend"><span><i class="mc-sw" data-sw="0"></i>Perú</span><span><i class="mc-sw" data-sw="1"></i>EE.UU.</span></div>
+        <div class="mc-chart dash-skeleton" data-draw="c-inf-mensual" data-source="mensual"></div>
+      </div>
+      <div class="mc-card" id="g-tasas-mensual" data-embeddable data-source="mensual">
+        <h2>Tasas de política, mensual</h2>
+        <p class="note">%. BCRP: tasa vigente en el mes. Fed: promedio mensual de fed funds.</p>
+        <div class="mc-legend"><span><i class="mc-sw" data-sw="0"></i>BCRP</span><span><i class="mc-sw" data-sw="1"></i>Fed funds</span></div>
+        <div class="mc-chart dash-skeleton" data-draw="c-tasas-mensual" data-source="mensual"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="mc-sec" id="datos" hidden>
+    <div class="mc-card" id="tabla-anual">
+      <h2>Serie anual completa</h2>
+      <p class="note">Ordenada del año más reciente al más antiguo, según el periodo elegido.</p>
+      <div class="mc-tablewrap">
+        <table class="mc-table" data-source="anual" data-row-key="anio">
+          <thead><tr>
+            <th data-field="anio">Año</th>
+            <th data-field="pbi_var_pe">PBI Perú (var. %)</th>
+            <th data-field="pbi_var_us">PBI EE.UU. (var. %)</th>
+            <th data-field="pbi_usd_mm">PBI Perú (US$ MM)</th>
+            <th data-field="inflacion_pe">Inflación Perú (%)</th>
+            <th data-field="inflacion_us">Inflación EE.UU. (%)</th>
+            <th data-field="tc_promedio">TC (S/ por US$)</th>
+            <th data-field="exportaciones_mm">Export. (US$ MM)</th>
+            <th data-field="importaciones_mm">Import. (US$ MM)</th>
+            <th data-field="balanza_comercial_mm">Balanza com. (US$ MM)</th>
+            <th data-field="reservas_mm">Reservas (US$ MM)</th>
+            <th data-field="cuenta_corriente_pib">Cta. corriente (% PBI)</th>
+            <th data-field="resultado_fiscal_pib">Res. fiscal (% PBI)</th>
+            <th data-field="deuda_publica_pib">Deuda pública (% PBI)</th>
+            <th data-field="desempleo_pe">Desempleo Perú (%)</th>
+            <th data-field="desempleo_us">Desempleo EE.UU. (%)</th>
+            <th data-field="tasa_ref_bcrp">Tasa BCRP (%)</th>
+            <th data-field="fed_funds">Fed funds (%)</th>
+            <th data-field="ust10">Tesoro 10a (%)</th>
+            <th data-field="cobre_usd_t">Cobre (US$/t)</th>
+          </tr></thead>
+          <tbody data-draw="t-anual"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="mc-sec" id="admin" hidden>
+    <div class="mc-grid mc-admin">
+      <div class="mc-card" id="adm-indicador">
+        <h2>Indicador</h2>
+        <p class="note">Elige un indicador para ver, agregar, modificar o eliminar sus datos.</p>
+        <div class="adm-row">
+          <select class="dash-select adm-wide" id="adm-sel" aria-label="Indicador"></select>
+        </div>
+        <dl class="adm-ficha" id="adm-ficha"></dl>
+        <div class="adm-actions">
+          <button class="mc-btn" type="button" id="adm-ind-nuevo">＋ Nuevo indicador</button>
+          <button class="mc-btn" type="button" id="adm-ind-editar">✎ Editar indicador</button>
+          <button class="mc-btn adm-danger" type="button" id="adm-ind-eliminar">🗑 Eliminar indicador</button>
+        </div>
+      </div>
+      <div class="mc-card" id="adm-form-card">
+        <h2 id="adm-form-titulo">Agregar dato</h2>
+        <p class="note" id="adm-form-ayuda">Periodo en formato AAAA.</p>
+        <form id="adm-form" novalidate>
+          <div class="adm-fields">
+            <label>Periodo<input id="adm-periodo" name="periodo" autocomplete="off" required></label>
+            <label>Valor<input id="adm-valor" name="valor" inputmode="decimal" autocomplete="off" required></label>
+            <label class="adm-wide">Nota (opcional)<input id="adm-nota" name="nota" maxlength="500" autocomplete="off"></label>
+          </div>
+          <p class="adm-err" id="adm-form-err" role="alert"></p>
+          <div class="adm-actions">
+            <button class="mc-btn mc-btn-pri" type="submit" id="adm-guardar">Guardar</button>
+            <button class="mc-btn" type="button" id="adm-cancelar" hidden>Cancelar edición</button>
+          </div>
+        </form>
+      </div>
+    </div>
+    <div class="mc-card" id="adm-serie" style="margin-top:var(--cds-gap-md)">
+      <h2 id="adm-serie-titulo">Serie del indicador</h2>
+      <div class="mc-chart" id="adm-chart" style="min-height:220px"></div>
+    </div>
+    <div class="mc-card" id="adm-tabla-card" style="margin-top:var(--cds-gap-md)">
+      <h2>Datos registrados</h2>
+      <p class="note">Del periodo más reciente al más antiguo. Eliminar pide confirmación.</p>
+      <div class="mc-tablewrap"><table class="mc-table adm-table"><thead><tr><th>Periodo</th><th>Valor</th><th>Nota</th><th>Origen</th><th>Actualizado</th><th>Acciones</th></tr></thead><tbody id="adm-tbody"></tbody></table></div>
+    </div>
+  </section>
+
+  <details class="mc-foot" id="notas">
+    <summary>Fuentes y definiciones</summary>
+    <ul>
+      <li>Inflación Perú: IPC de Lima Metropolitana (INEI/BCRP), variación diciembre a diciembre; meses de 2025–2026 según notas del Programa Monetario y Notas de Estudios del BCRP.</li>
+      <li>Tasa de referencia: BCRP, serie PD04722MM (nivel a fin de año y vigente en el mes).</li>
+      <li>Balanza comercial: BCRP (SUNAT y BCRP) para 2016–2025; 1995–2015 calculada como exportaciones menos importaciones de bienes de la balanza de pagos (Banco Mundial, con datos del BCRP).</li>
+      <li>PBI en US$, tipo de cambio oficial promedio, exportaciones, importaciones y reservas: Banco Mundial (WDI).</li>
+      <li>Crecimiento del PBI, inflación de EE.UU., resultado fiscal, deuda pública, cuenta corriente y desempleo: FMI, World Economic Outlook.</li>
+      <li>Fed funds, rendimiento del Tesoro a 10 años, IPC mensual de EE.UU. y precio del cobre: FRED (Banco de la Reserva Federal de St. Louis).</li>
+      <li>Base de datos: Supabase (PostgreSQL), esquema «macro» normalizado: país, fuente, unidad, frecuencia, categoría, indicador, observación y carga.</li>
+      <li>Tasa real ex post = tasa de referencia BCRP menos inflación a 12 meses del último mes.</li>
+    </ul>
+  </details>
+</div>
+
+
+<script>
+(function () {
+  const loc = d3.formatLocale({ decimal: ',', thousands: ' ', grouping: [3], currency: ['S/ ', ''] });
+  const f1 = loc.format(',.1f'), f2 = loc.format(',.2f'), f3 = loc.format(',.3f'), f0 = loc.format(',.0f'), fs = loc.format('+,.2f'), fs1 = loc.format('+,.1f');
+  const MESES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  const num = (v) => (v === null || v === undefined || v === '' || isNaN(+v)) ? null : +v;
+  const mesLbl = (s) => { if (!s) return '—'; const [y, m] = String(s).split('-'); return MESES[+m - 1] + '-' + y.slice(2); };
+  window.MC = { loc, f0, f1, f2, f3, fs, fs1, num, mesLbl, start: 2005 };
+
+  // Último dato disponible de cada indicador
+  dash.calc('ultimo', {
+    title: 'Últimos datos disponibles',
+    description: 'Último valor no vacío de cada serie mensual y del último año de la serie anual, con variaciones frente al periodo previo.',
+    inputs: ['mensual', 'anual'],
+    fn: (mensualIn, anualIn) => {
+      const mensual = mensualIn.slice().sort((a, b) => String(a.mes).localeCompare(String(b.mes)));
+      const anual = anualIn.slice().sort((a, b) => (+a.anio) - (+b.anio));
+      const n = (v) => (v === null || v === undefined || v === '' || isNaN(+v)) ? null : +v;
+      const last = (rows, f) => { for (let i = rows.length - 1; i >= 0; i--) { if (n(rows[i][f]) !== null) return { i, v: n(rows[i][f]), mes: rows[i].mes }; } return null; };
+      const ip = last(mensual, 'inflacion_12m_pe');
+      let prev = null;
+      if (ip) for (let i = ip.i - 1; i >= 0; i--) { if (n(mensual[i].inflacion_12m_pe) !== null) { prev = n(mensual[i].inflacion_12m_pe); break; } }
+      const tr = last(mensual, 'tasa_ref_bcrp'), iu = last(mensual, 'inflacion_12m_us'), ff = last(mensual, 'fed_funds');
+      const a = anual[anual.length - 1] || {}, b = anual[anual.length - 2] || {};
+      const r2 = (x) => x === null ? null : Math.round(x * 100) / 100;
+      return [{
+        mes_inflacion_pe: ip ? ip.mes : null,
+        inflacion_pe: ip ? ip.v : null,
+        inflacion_pe_var: ip && prev !== null ? r2(ip.v - prev) : null,
+        tasa_bcrp: tr ? tr.v : null,
+        tasa_real: tr && ip ? r2(tr.v - ip.v) : null,
+        mes_inflacion_us: iu ? iu.mes : null,
+        inflacion_us: iu ? iu.v : null,
+        fed_funds: ff ? ff.v : null,
+        diferencial: tr && ff ? r2(tr.v - ff.v) : null,
+        anio: a.anio || null,
+        pbi_var_pe: n(a.pbi_var_pe),
+        pbi_usd_mm: n(a.pbi_usd_mm),
+        balanza_comercial_mm: n(a.balanza_comercial_mm),
+        exportaciones_mm: n(a.exportaciones_mm),
+        tc_promedio: n(a.tc_promedio),
+        tc_var: n(a.tc_promedio) !== null && n(b.tc_promedio) ? r2((n(a.tc_promedio) / n(b.tc_promedio) - 1) * 100) : null,
+        reservas_mm: n(a.reservas_mm),
+        deuda_publica_pib: n(a.deuda_publica_pib)
+      }];
+    }
+  });
+})();
+</script>
+
+<script>
+(function () {
+  const { f0, f1, f2, num, mesLbl } = window.MC;
+  const U = () => { const d = dash.data('ultimo'); return d.status === 'ok' && d.data && d.data[0] ? d.data[0] : null; };
+  function txt(name, get) {
+    dash.draw(name, (el) => {
+      const d = dash.data('ultimo');
+      if (d.status !== 'loading') el.classList.remove('dash-skeleton');
+      const u = U();
+      const v = u ? get(u) : null;
+      el.textContent = (v === null || v === undefined) ? '—' : v;
+    });
+  }
+  const pct = (v, f = f2) => v === null ? null : f(v) + '%';
+  txt('lede-inf', (u) => pct(u.inflacion_pe));
+  txt('lede-mes', (u) => u.mes_inflacion_pe ? mesLbl(u.mes_inflacion_pe) : null);
+  txt('lede-meta', (u) => u.inflacion_pe === null ? null : (u.inflacion_pe > 3 ? 'por encima' : u.inflacion_pe < 1 ? 'por debajo' : 'dentro'));
+  txt('lede-tasa', (u) => pct(u.tasa_bcrp));
+  txt('lede-fed', (u) => pct(u.fed_funds));
+  txt('k-inf-pe', (u) => pct(u.inflacion_pe));
+  txt('k-inf-pe-m', (u) => u.mes_inflacion_pe ? mesLbl(u.mes_inflacion_pe) : null);
+  txt('k-tasa', (u) => pct(u.tasa_bcrp));
+  txt('k-tasa-real', (u) => u.tasa_real === null ? null : window.MC.fs(u.tasa_real) + '%');
+  txt('k-inf-us', (u) => pct(u.inflacion_us));
+  txt('k-inf-us-m', (u) => u.mes_inflacion_us ? mesLbl(u.mes_inflacion_us) : null);
+  txt('k-fed', (u) => pct(u.fed_funds));
+  txt('k-dif', (u) => u.diferencial === null ? null : window.MC.fs(u.diferencial) + ' pp');
+  ['k-anio', 'k-anio2', 'k-anio3', 'k-anio4'].forEach((k) => txt(k, (u) => u.anio ? String(u.anio) : null));
+  txt('k-pbi', (u) => pct(u.pbi_var_pe, f1));
+  txt('k-pbi-usd', (u) => u.pbi_usd_mm === null ? null : f0(u.pbi_usd_mm));
+  txt('k-bal', (u) => u.balanza_comercial_mm === null ? null : f0(u.balanza_comercial_mm));
+  txt('k-exp', (u) => u.exportaciones_mm === null ? null : f0(u.exportaciones_mm));
+  txt('k-tc', (u) => u.tc_promedio === null ? null : 'S/ ' + window.MC.f3(u.tc_promedio));
+  txt('k-res', (u) => u.reservas_mm === null ? null : f0(u.reservas_mm));
+  txt('k-deuda', (u) => pct(u.deuda_publica_pib, f1));
+  // deltas with color: higher inflation is bad; depreciation (TC up) shown neutral-bad
+  dash.draw('k-inf-pe-d', (el) => {
+    const u = U(); el.classList.remove('mc-bad', 'mc-ok');
+    if (!u || u.inflacion_pe_var === null) { el.textContent = '—'; return; }
+    el.textContent = window.MC.fs(u.inflacion_pe_var);
+    el.classList.add(u.inflacion_pe_var > 0 ? 'mc-bad' : 'mc-ok');
+  });
+  dash.draw('k-tc-d', (el) => {
+    const u = U(); el.classList.remove('mc-bad', 'mc-ok');
+    if (!u || u.tc_var === null) { el.textContent = '—'; return; }
+    el.textContent = window.MC.fs(u.tc_var) + '%';
+    el.classList.add(u.tc_var > 0 ? 'mc-bad' : 'mc-ok');
+  });
+})();
+</script>
+
+<script>
+(function () {
+  const { num, mesLbl } = window.MC;
+  // Chart engine
+  function chart(el, o) {
+    const d = dash.data(o.source);
+    if (d.status === 'loading') return;
+    el.classList.remove('dash-skeleton');
+    if (d.status !== 'ok') {
+      el.replaceChildren();
+      const p = document.createElement('div');
+      p.className = 'mc-fail';
+      p.textContent = d.status === 'error' ? 'No se pudieron cargar los datos de este gráfico.' : '—';
+      el.appendChild(p);
+      return;
+    }
+    const annual = o.annual !== undefined ? o.annual : o.source === 'anual';
+    const src = d.data.slice().sort((a, b) => annual ? (+a.anio) - (+b.anio) : String(a.mes).localeCompare(String(b.mes)));
+    let rows = src.map((r) => ({ x: annual ? String(r.anio) : r.mes, vals: o.series.map((s) => num(r[s.field])) }));
+    if (annual && o.source === 'anual') rows = rows.filter((r) => +r.x >= window.MC.start);
+    rows = rows.filter((r) => r.vals.some((v) => v !== null) || !o.trim);
+    if (o.trim) {
+      let a = 0; while (a < rows.length && rows[a].vals.every((v) => v === null)) a++;
+      rows = rows.slice(a);
+    }
+    const W = Math.max(280, el.clientWidth || 600), H = o.h || 260;
+    const fmt = o.fmt || window.MC.f1;
+    const xl = (x) => annual ? x : mesLbl(x);
+    const all = rows.flatMap((r) => r.vals).filter((v) => v !== null);
+    let lo = d3.min(all.concat(o.zero || o.type === 'bar' ? [0] : [])), hi = d3.max(all.concat(o.zero || o.type === 'bar' ? [0] : []));
+    if (o.band) { lo = Math.min(lo, o.band[0]); hi = Math.max(hi, o.band[1]); }
+    if (lo === undefined) { lo = 0; hi = 1; }
+    const pad = (hi - lo) * 0.06 || 1;
+    const y = d3.scaleLinear().domain([o.zero || o.type === 'bar' ? Math.min(lo, 0) : lo - pad, hi + pad]).nice();
+    const ticks = y.ticks(5);
+    // measure label width
+    const meas = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    meas.style.position = 'absolute'; meas.style.visibility = 'hidden';
+    el.replaceChildren(meas);
+    let maxw = 0;
+    ticks.forEach((t) => { const tx = document.createElementNS('http://www.w3.org/2000/svg', 'text'); tx.textContent = fmt(t); meas.appendChild(tx); maxw = Math.max(maxw, tx.getComputedTextLength()); });
+    el.replaceChildren();
+    const m = { t: 10, r: 14, b: 24, l: Math.ceil(maxw) + 10 };
+    const iw = W - m.l - m.r, ih = H - m.t - m.b;
+    y.range([ih, 0]);
+    const x = d3.scaleBand().domain(rows.map((r) => r.x)).range([0, iw]).paddingInner(o.type === 'bar' ? 0.2 : 0).paddingOuter(o.type === 'bar' ? 0.1 : 0.5);
+    const cx = (v) => x(v) + x.bandwidth() / 2;
+
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', o.aria || '');
+    const g = svg.append('g').attr('transform', `translate(${m.l},${m.t})`);
+    g.append('g').attr('class', 'grid').selectAll('line').data(ticks).join('line').attr('x1', 0).attr('x2', iw).attr('y1', (t) => y(t)).attr('y2', (t) => y(t));
+    g.append('g').selectAll('text').data(ticks).join('text').attr('x', -8).attr('y', (t) => y(t)).attr('dy', '0.32em').attr('text-anchor', 'end').text((t) => fmt(t));
+    if (o.band) {
+      g.append('rect').attr('x', 0).attr('width', iw).attr('y', y(o.band[1])).attr('height', Math.max(0, y(o.band[0]) - y(o.band[1])))
+        .style('fill', 'var(--cds-chart-reference)').style('opacity', 0.14);
+    }
+    if (y.domain()[0] < 0 && y.domain()[1] > 0) g.append('line').attr('x1', 0).attr('x2', iw).attr('y1', y(0)).attr('y2', y(0)).style('stroke', 'var(--cds-chart-axis)');
+    // x labels
+    const every = Math.max(1, Math.ceil(rows.length / Math.max(2, Math.floor(iw / 46))));
+    g.append('g').selectAll('text').data(rows.filter((r, i) => (rows.length - 1 - i) % every === 0)).join('text')
+      .attr('x', (r) => cx(r.x)).attr('y', ih + 16).attr('text-anchor', 'middle').text((r) => xl(r.x));
+
+    const colors = dash.colors;
+    if (o.type === 'bar') {
+      const k = o.series.length;
+      const sub = d3.scaleBand().domain(d3.range(k)).range([0, x.bandwidth()]).padding(k > 1 ? 0.08 : 0);
+      o.series.forEach((s, si) => {
+        g.append('g').selectAll('rect').data(rows.filter((r) => r.vals[si] !== null)).join('rect')
+          .attr('x', (r) => x(r.x) + sub(si)).attr('width', sub.bandwidth())
+          .attr('y', (r) => y(Math.max(0, r.vals[si]))).attr('height', (r) => Math.abs(y(r.vals[si]) - y(0)))
+          .attr('rx', 1)
+          .style('fill', (r) => o.signColor ? (r.vals[si] >= 0 ? 'var(--color-ok)' : 'var(--color-bad)') : colors[s.c ?? si]);
+      });
+    } else {
+      o.series.forEach((s, si) => {
+        const line = d3.line().defined((r) => r.vals[si] !== null).x((r) => cx(r.x)).y((r) => y(r.vals[si]));
+        g.append('path').datum(rows).attr('d', line).style('fill', 'none').style('stroke', colors[s.c ?? si]).style('stroke-width', 2);
+        g.append('g').selectAll('circle').data(rows.filter((r) => r.vals[si] !== null)).join('circle')
+          .attr('cx', (r) => cx(r.x)).attr('cy', (r) => y(r.vals[si])).attr('r', rows.length > 30 ? 1.8 : 2.6).style('fill', colors[s.c ?? si]);
+      });
+    }
+    // tooltip
+    const tip = document.createElement('div'); tip.className = 'mc-tip'; tip.hidden = true; el.appendChild(tip);
+    const hl = g.append('line').attr('y1', 0).attr('y2', ih).style('stroke', 'var(--cds-chart-axis)').style('opacity', 0);
+    function show(r, px) {
+      tip.replaceChildren();
+      const t = document.createElement('div'); t.className = 't'; t.textContent = annual ? r.x : mesLbl(r.x); tip.appendChild(t);
+      o.series.forEach((s, si) => {
+        const row = document.createElement('div'); row.className = 'r';
+        const a = document.createElement('span'); a.textContent = s.label;
+        const b = document.createElement('b'); b.textContent = r.vals[si] === null ? 's/d' : (o.tipFmt || fmt)(r.vals[si]) + (o.unit || '');
+        row.append(a, b); tip.appendChild(row);
+      });
+      tip.hidden = false;
+      const tw = tip.offsetWidth;
+      let left = m.l + px + 12; if (left + tw > W) left = m.l + px - tw - 12;
+      tip.style.left = Math.max(0, left) + 'px'; tip.style.top = (m.t + 4) + 'px';
+      hl.attr('x1', px).attr('x2', px).style('opacity', 0.6);
+    }
+    g.append('g').selectAll('rect').data(rows).join('rect')
+      .attr('x', (r) => x(r.x) - (o.type === 'bar' ? x.step() * 0.1 : x.step() / 2) + (o.type === 'bar' ? 0 : x.bandwidth() / 2 - 0)).attr('y', 0)
+      .attr('width', x.step()).attr('height', ih).style('fill', 'transparent')
+      .on('pointerenter pointermove', (ev, r) => show(r, cx(r.x)))
+      .on('pointerleave', () => { tip.hidden = true; hl.style('opacity', 0); });
+  }
+  window.MC.chart = chart;
+
+  const C = (name, o) => dash.draw(name, (el) => chart(el, o));
+  const pctU = { unit: '%' };
+  C('c-inflacion', { source: 'anual', type: 'line', band: [1, 3], ...pctU, aria: 'Líneas de inflación anual de Perú y EE.UU.', series: [{ field: 'inflacion_pe', label: 'Perú' }, { field: 'inflacion_us', label: 'EE.UU.' }] });
+  C('c-tasas', { source: 'anual', type: 'line', zero: true, ...pctU, fmt: window.MC.f1, tipFmt: window.MC.f2, aria: 'Líneas de tasa BCRP, fed funds y Tesoro a 10 años', series: [{ field: 'tasa_ref_bcrp', label: 'BCRP' }, { field: 'fed_funds', label: 'Fed funds' }, { field: 'ust10', label: 'Tesoro 10a' }] });
+  C('c-tc', { source: 'anual', type: 'line', fmt: window.MC.f2, tipFmt: window.MC.f3, aria: 'Línea del tipo de cambio promedio anual soles por dólar', series: [{ field: 'tc_promedio', label: 'S/ por US$' }] });
+  C('c-pbi-var', { source: 'anual', type: 'bar', ...pctU, aria: 'Barras de crecimiento del PBI de Perú y EE.UU.', series: [{ field: 'pbi_var_pe', label: 'Perú' }, { field: 'pbi_var_us', label: 'EE.UU.' }] });
+  C('c-pbi-usd', { source: 'anual', type: 'bar', fmt: window.MC.f0, aria: 'Barras del PBI nominal del Perú en millones de dólares', series: [{ field: 'pbi_usd_mm', label: 'US$ MM' }] });
+  C('c-cobre', { source: 'anual', type: 'line', zero: true, fmt: window.MC.f0, aria: 'Línea del precio del cobre', series: [{ field: 'cobre_usd_t', label: 'US$/t', c: 2 }] });
+  C('c-balanza', { source: 'anual', type: 'bar', signColor: true, fmt: window.MC.f0, aria: 'Barras de la balanza comercial', series: [{ field: 'balanza_comercial_mm', label: 'US$ MM' }] });
+  C('c-comercio', { source: 'anual', type: 'line', zero: true, fmt: window.MC.f0, aria: 'Líneas de exportaciones e importaciones', series: [{ field: 'exportaciones_mm', label: 'Exportaciones' }, { field: 'importaciones_mm', label: 'Importaciones' }] });
+  C('c-reservas', { source: 'anual', type: 'bar', fmt: window.MC.f0, aria: 'Barras de reservas internacionales', series: [{ field: 'reservas_mm', label: 'US$ MM' }] });
+  C('c-cc', { source: 'anual', type: 'bar', signColor: true, ...pctU, aria: 'Barras de cuenta corriente en porcentaje del PBI', series: [{ field: 'cuenta_corriente_pib', label: '% PBI' }] });
+  C('c-fiscal', { source: 'anual', type: 'bar', signColor: true, trim: true, ...pctU, aria: 'Barras del resultado fiscal', series: [{ field: 'resultado_fiscal_pib', label: '% PBI' }] });
+  C('c-deuda', { source: 'anual', type: 'line', zero: true, trim: true, ...pctU, aria: 'Línea de deuda pública en porcentaje del PBI', series: [{ field: 'deuda_publica_pib', label: '% PBI', c: 0 }] });
+  C('c-desempleo', { source: 'anual', type: 'line', zero: true, ...pctU, aria: 'Líneas de desempleo de Perú y EE.UU.', series: [{ field: 'desempleo_pe', label: 'Perú' }, { field: 'desempleo_us', label: 'EE.UU.' }] });
+  C('c-inf-mensual', { source: 'mensual', type: 'line', band: [1, 3], zero: true, fmt: window.MC.f1, tipFmt: window.MC.f2, unit: '%', aria: 'Inflación mensual a doce meses de Perú y EE.UU. 2025-2026', series: [{ field: 'inflacion_12m_pe', label: 'Perú' }, { field: 'inflacion_12m_us', label: 'EE.UU.' }] });
+  C('c-tasas-mensual', { source: 'mensual', type: 'line', zero: true, fmt: window.MC.f1, tipFmt: window.MC.f2, unit: '%', aria: 'Tasa BCRP y fed funds mensual 2025-2026', series: [{ field: 'tasa_ref_bcrp', label: 'BCRP' }, { field: 'fed_funds', label: 'Fed funds' }] });
+
+  // Table
+  const cols = ['anio','pbi_var_pe','pbi_var_us','pbi_usd_mm','inflacion_pe','inflacion_us','tc_promedio','exportaciones_mm','importaciones_mm','balanza_comercial_mm','reservas_mm','cuenta_corriente_pib','resultado_fiscal_pib','deuda_publica_pib','desempleo_pe','desempleo_us','tasa_ref_bcrp','fed_funds','ust10','cobre_usd_t'];
+  const intCols = new Set(['pbi_usd_mm','exportaciones_mm','importaciones_mm','balanza_comercial_mm','reservas_mm','cobre_usd_t']);
+  dash.draw('t-anual', (tb) => {
+    const d = dash.data('anual');
+    tb.replaceChildren();
+    if (d.status !== 'ok') {
+      if (d.status === 'error') { const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = cols.length; td.className = 'mc-fail'; td.textContent = 'No se pudo cargar la tabla.'; tr.appendChild(td); tb.appendChild(tr); }
+      return;
+    }
+    d.data.filter((r) => +r.anio >= window.MC.start).sort((a, b) => (+b.anio) - (+a.anio)).forEach((r) => {
+      const tr = document.createElement('tr');
+      cols.forEach((c) => {
+        const td = document.createElement('td');
+        const v = num(r[c]);
+        td.textContent = c === 'anio' ? String(r.anio) : v === null ? '' : intCols.has(c) ? window.MC.f0(v) : c === 'tc_promedio' ? window.MC.f3(v) : window.MC.f2(v).replace(/0$/, '').replace(/,$/, ',0');
+        tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+  });
+})();
+</script>
+
+<script>
+(function () {
+  // swatches
+  document.querySelectorAll('[data-sw]').forEach((s) => { s.style.background = dash.colors[+s.getAttribute('data-sw')] || 'var(--color-fg-muted)'; });
+  const names = ['c-inflacion','c-tasas','c-tc','c-pbi-var','c-pbi-usd','c-cobre','c-balanza','c-comercio','c-reservas','c-cc','c-fiscal','c-deuda','c-desempleo','t-anual'];
+  document.querySelectorAll('#mc-desde').forEach((sel) => {
+    sel.addEventListener('change', () => { window.MC.start = +sel.value; names.forEach((n) => dash.draw(n)); });
+  });
+  const tabs = Array.from(document.querySelectorAll('.mc-tab'));
+  const secs = Array.from(document.querySelectorAll('.mc-sec'));
+  function open(id) {
+    if (!secs.some((s) => s.id === id)) return;
+    tabs.forEach((t) => t.setAttribute('aria-selected', t.getAttribute('data-tab') === id ? 'true' : 'false'));
+    secs.forEach((s) => { s.hidden = s.id !== id; });
+    dash.setLink(id);
+  }
+  tabs.forEach((t) => t.addEventListener('click', () => open(t.getAttribute('data-tab'))));
+  const h = (location.hash || '').slice(1);
+  if (h) open(h);
+  let saved = null;
+  window.addEventListener('beforeprint', () => { if (saved === null) saved = secs.map((s) => s.hidden); secs.forEach((s) => { s.hidden = false; }); });
+  window.addEventListener('afterprint', () => { if (saved) secs.forEach((s, i) => { s.hidden = saved[i]; }); saved = null; });
+})();
+</script>
+
+<script>
+(function () {
+  // ---------- Última carga ----------
+  const C = () => { const d = dash.data('carga'); return d.status === 'ok' && d.data && d.data[0] ? d.data[0] : null; };
+  const t = (name, get) => dash.draw(name, (el) => { const c = C(); const v = c ? get(c) : null; el.textContent = (v === null || v === undefined || v === '') ? '—' : v; });
+  t('carga-archivo', (c) => c.archivo);
+  t('carga-fecha', (c) => { const dt = new Date(c.fecha); return isNaN(dt) ? null : dt.toLocaleString('es-PE', { dateStyle: 'medium', timeStyle: 'short' }); });
+  t('carga-filas-a', (c) => c.filas_anual);
+  t('carga-filas-m', (c) => c.filas_mensual);
+
+  // ---------- Tema claro / oscuro ----------
+  const PAL = { dark: ['#7FA9E8', '#EE9A63', '#6CC6A1', '#C9A0E6', '#E7C35F'], light: ['#2E66B0', '#C25A24', '#23845F', '#7A4EA6', '#A07800'] };
+  const seriesVars = (dash.colors || []).map((c) => { const m = String(c).match(/var\((--[^),\s]+)/); return m ? m[1] : null; });
+  const roots = Array.from(document.querySelectorAll('.mc'));
+  function efectivo() {
+    const el = roots[0]; if (!el) return 'light';
+    const m = getComputedStyle(el).color.match(/\d+(\.\d+)?/g);
+    if (!m) return 'light';
+    const [r, g, b] = m.map(Number); return (0.299 * r + 0.587 * g + 0.114 * b) > 140 ? 'dark' : 'light';
+  }
+  function aplicar(modo) {
+    roots.forEach((el) => {
+      el.classList.toggle('mc-theme-dark', modo === 'dark');
+      el.classList.toggle('mc-theme-light', modo === 'light');
+      seriesVars.forEach((v, i) => { if (!v) return; if (modo) el.style.setProperty(v, PAL[modo][i % PAL[modo].length]); else el.style.removeProperty(v); });
+    });
+    const actual = modo || efectivo();
+    document.querySelectorAll('#mc-tema').forEach((b) => {
+      b.setAttribute('aria-pressed', actual === 'dark' ? 'true' : 'false');
+      b.setAttribute('aria-label', actual === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro');
+      b.querySelectorAll('.mc-t-oscuro').forEach((s) => { s.hidden = actual === 'dark'; });
+      b.querySelectorAll('.mc-t-claro').forEach((s) => { s.hidden = actual !== 'dark'; });
+    });
+  }
+  let guardado = null;
+  try { guardado = localStorage.getItem('mc-tema'); } catch (e) { guardado = null; }
+  aplicar(guardado === 'dark' || guardado === 'light' ? guardado : null);
+  document.querySelectorAll('#mc-tema').forEach((b) => b.addEventListener('click', () => {
+    const nuevo = efectivo() === 'dark' ? 'light' : 'dark';
+    aplicar(nuevo);
+    try { localStorage.setItem('mc-tema', nuevo); } catch (e) { /* sin almacenamiento */ }
+  }));
+})();
+</script>
+
+<p class="mc-pie" style="font-size:12px;color:var(--color-fg-muted);margin-top:24px">Datos en Supabase (PostgreSQL). Cualquier persona con acceso a esta página puede modificar la base: revisa antes de guardar.</p>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

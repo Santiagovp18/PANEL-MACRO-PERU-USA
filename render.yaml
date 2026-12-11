@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: panel-macro-peru-usa
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: "echo 'Sin dependencias que instalar'"
+    startCommand: node server.js
+    healthCheckPath: /health
+    envVars:
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_KEY
+        sync: false
